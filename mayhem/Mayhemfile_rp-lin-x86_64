@@ -1,0 +1,29 @@
+# Namespaced project name that the target belongs to
+project: savantenvs/rp
+
+# Target name (should be unique within the project) — kept identical to the retired integration's
+# target (`rp-lin-x86_64`) so Mayhem run history stays attached; only the binary's PATH changed,
+# from the old image-root `/rp-lin-x86_64` to the current layout's `/mayhem/rp-lin-x86_64`.
+target: rp-lin-x86_64
+
+# rp++'s `--file` opens the input and sniffs its executable format from the magic bytes
+# (ELF/PE/Mach-O — src/rp/toolbox.cpp get_executable_format); it does not dispatch on the file
+# NAME/extension, so a bare `@@` (no filepath: suffix) is correct here. An unrecognized/garbage
+# input throws a caught C++ exception (main.cpp's try/catch around Program construction) and rp
+# exits 0 having printed the exception message — verified locally against both a valid ELF and raw
+# garbage bytes. rp never writes any file, so no writable-cwd handling is needed.
+cmds:
+    - cmd: /mayhem/rp-lin-x86_64 --file @@
+      sanitizer: true
+      timeout: 15
+
+# Seed corpus, canonical two-entry form (docs/seed-corpus.md): the server tar is REQUIRED or the
+# corpus never accumulates (#124), and the local path must be RELATIVE and per-target (#158).
+# Two seeds in mayhem/rp-lin-x86_64/testsuite/: gadget_fixture.elf (a tiny hand-authored static ELF
+# — the SAME fixture mayhem/test.sh asserts known gadgets against) and seed_true (a small,
+# dynamically-linked PIE ELF with PT_INTERP/PT_DYNAMIC segments, for a different code path through
+# elf.hpp). Both give Mayhem a file rp can actually parse (valid ELF header + real gadgets) instead
+# of immediately rejecting every input at the format sniff.
+testsuite:
+  - https://$MAYHEM_DOMAIN/$MAYHEM_PROJECT/$MAYHEM_TARGET/testsuite.tar
+  - file://mayhem/rp-lin-x86_64/testsuite
